@@ -10,16 +10,55 @@ from __future__ import annotations
 import json
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
-from .models import PortState, ScanReport
-from .services import explain
+from .models import PortResult, PortState, ScanReport
+from .services import explain, service_name
 
 STATE_STYLE = {
     PortState.OPEN: "bold green",
     PortState.CLOSED: "red",
     PortState.FILTERED: "yellow",
 }
+
+
+METHOD_NOTE = {
+    "port": "palpite pela porta",
+    "banner": "confirmado pelo banner",
+    "tls": "confirmado pelo handshake TLS",
+}
+
+
+def _service_cell(r: PortResult, version_detection: bool) -> str:
+    # Como o Nmap: com -sV, um "?" indica que o nome é só um palpite.
+    if version_detection and r.state == PortState.OPEN and r.method == "port":
+        return f"[dim]{escape(r.service)}?[/]"
+    return escape(r.service)
+
+
+def _banner_cell(r: PortResult) -> str:
+    # escape(): o banner vem do ALVO. Sem isso, um servidor malicioso poderia
+    # mandar "[red]..." e mexer na formatação do nosso terminal.
+    lines = [escape(r.banner or "")]
+    if r.tls:
+        style = "red" if r.tls.warnings() else "cyan"
+        lines.append(f"[{style}]🔒 {escape(r.tls.summary())}[/]")
+    return "\n".join(l for l in lines if l)
+
+
+def _explain_cell(r: PortResult) -> str:
+    text = explain(r.port, r.service) or ""
+    if r.state != PortState.OPEN:
+        return text
+    note = f"({METHOD_NOTE.get(r.method, r.method)})"
+    guess = service_name(r.port)
+    if r.method == "banner" and r.service != guess:
+        if guess == "unknown":
+            note = f"(o banner revelou {r.service}; só pelo número da porta não daria para saber)"
+        else:
+            note = f"(o banner revelou {r.service}; pela porta o palpite seria {guess})"
+    return f"{text} {note}".strip()
 
 
 def print_table(
@@ -40,6 +79,7 @@ def print_table(
         table.add_column("PORTA", justify="right")
         table.add_column("ESTADO")
         table.add_column("SERVIÇO")
+        table.add_column("VERSÃO", overflow="fold")
         table.add_column("BANNER", overflow="fold")
         if explain_mode:
             table.add_column("O QUE É", overflow="fold", style="dim")
@@ -48,11 +88,12 @@ def print_table(
             cells = [
                 f"{r.port}/tcp",
                 f"[{STATE_STYLE[r.state]}]{r.state.value}[/]",
-                r.service,
-                r.banner or "",
+                _service_cell(r, report.version_detection),
+                escape(r.version or ""),
+                _banner_cell(r),
             ]
             if explain_mode:
-                cells.append(explain(r.port) or "")
+                cells.append(_explain_cell(r))
             table.add_row(*cells)
 
         if visible:

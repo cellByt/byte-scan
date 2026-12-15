@@ -1,6 +1,6 @@
 # Guia passo a passo
 
-Um roteiro para você entender o código da Etapa 1 e começar a Etapa 2 sozinho.
+Um roteiro para você entender o código das Etapas 1 e 2 e praticar estendendo cada uma.
 
 ## Passo 0: preparar o ambiente
 ```bash
@@ -45,19 +45,38 @@ bytescan 127.0.0.1 --explain -p 2222,6379
 ```
 Agora você tem alvos "vulneráveis" só seus.
 
-## Passo 6: começar a Etapa 2 (sua vez)
-Objetivo: a porta 2222 com banner `SSH-2.0-...` deve aparecer como `ssh`.
-1. Crie `bytescan/signatures.py` com uma lista de `(regex, nome)`.
-2. Crie uma função `identify(banner) -> str | None`.
-3. Em `scanner.py`, depois de pegar o banner, use `identify` para sobrescrever `service`.
-4. Escreva um teste em `tests/test_signatures.py` **antes** de implementar (TDD).
-5. Abra um pull request para você mesmo e revise o diff.
+## Passo 6: entender a detecção de serviço (Etapa 2)
+1. Leia `bytescan/signatures.py` de cima a baixo. Cada `Signature` é um regex + o nome do serviço.
+2. Teste uma assinatura no terminal:
+   ```bash
+   python -c "from bytescan.signatures import identify; print(identify(b'SSH-2.0-OpenSSH_9.6p1\r\n'))"
+   ```
+3. Em `scanner.py`, siga `scan_port` → `grab_banner` → `apply_detection`. Repare quando o `-sV`
+   muda o caminho (probe HTTP em porta calada, TLS nas portas de `tls.TLS_PORTS`).
+4. Rode o laboratório do Passo 5 com e sem `-sV` e compare a coluna SERVIÇO:
+   ```bash
+   python -m http.server 31337 &
+   bytescan 127.0.0.1 -p 2222,6379,31337 --explain
+   bytescan 127.0.0.1 -p 2222,6379,31337 --explain -sV
+   ```
+5. Leia um certificado de verdade (alvo público e leve, só a porta 443):
+   ```bash
+   bytescan scanme.nmap.org -p 22,80 -sV
+   ```
+
+### Desafios
+- **Nova assinatura:** suba um PostgreSQL no Docker (`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=x postgres`).
+  Ele não manda banner; descubra um probe que faça ele responder e escreva a assinatura.
+  Escreva o teste em `tests/test_signatures.py` **antes** (TDD).
+- **Certificado ruim:** gere um certificado expirado com `openssl req -x509 ... -days 0` e veja o aviso vermelho.
+- **SNI:** hoje o handshake TLS vai sem nome (só IP). Faça o nome digitado (`exemplo.com`) chegar em
+  `tls_probe(server_hostname=...)` e veja como muda o certificado devolvido por servidores com vários sites.
 
 ## Fluxo de trabalho com Git
 ```bash
-git checkout -b etapa-2-assinaturas
+git checkout -b minha-assinatura-postgres
 # ... código + testes ...
 pytest
-git add . && git commit -m "Etapa 2: detecção de serviço pelo banner"
-git push -u origin etapa-2-assinaturas
+git add . && git commit -m "Assinatura do PostgreSQL"
+git push -u origin minha-assinatura-postgres
 ```

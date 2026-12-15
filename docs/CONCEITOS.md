@@ -106,8 +106,79 @@ Um erro comum é abrir `0.0.0.0/0` (a internet inteira) para portas como 6379 (R
 9200 (Elasticsearch) ou 6443 (Kubernetes). Esses serviços muitas vezes não têm senha por padrão.
 O diferencial planejado do byte-scan é apontar esses riscos de forma explícita.
 
+## 10. Detecção de serviço: o banner manda mais que o número da porta
+
+A porta é só convenção (seção 2). Para saber **o que** está rodando, olhamos o que o serviço responde
+e comparamos com uma lista de **assinaturas**, exatamente como o Nmap faz no arquivo
+`nmap-service-probes`. No ByteScan isso fica em `bytescan/signatures.py`.
+
+O processo tem duas partes:
+
+| Parte | Nome no Nmap | O que fazemos |
+|---|---|---|
+| Esperar o serviço falar primeiro | *NULL probe* | ler o que chega logo após conectar (SSH, FTP, SMTP, MySQL) |
+| Provocar uma resposta | *probes* (`GetRequest`, `SSLSessionReq`...) | com `-sV`: mandar `HEAD / HTTP/1.0` em portas caladas e fazer handshake TLS |
+
+O resultado guarda **como** descobrimos (`method` no JSON): `port` (palpite), `banner` (assinatura casou)
+ou `tls` (falou TLS, mas não reconhecemos o que tem dentro). Com `-sV`, palpites aparecem com `?`,
+igual ao Nmap.
+
+## 11. Expressões regulares (regex) em 5 minutos
+
+Regex é uma mini-linguagem para descrever padrões de texto:
+
+| Símbolo | Significa | Exemplo |
+|---|---|---|
+| `\A` | começo do texto | `\ASSH-` só casa se o texto COMEÇAR com `SSH-` |
+| `^` (com `re.M`) | começo de qualquer linha | `^Server:` acha o cabeçalho em qualquer linha |
+| `\d` / `\w` / `\S` | dígito / letra-número-_ / não-espaço | `\d+` casa `8080` |
+| `.` `*` `+` `?` | qualquer char / 0+ vezes / 1+ vezes / opcional | `.*?` = "o mínimo possível de qualquer coisa" |
+| `[...]` | um dos caracteres | `[\d.]+` casa `2.0` |
+| `( )` | grupo de captura | `OpenSSH_([\w.]+)` guarda `9.6p1` |
+| `\xff` | o byte 0xFF | usado no Telnet e no MySQL (binários) |
+
+```python
+import re
+m = re.search(r"\ASSH-[\d.]+-OpenSSH_([\w.]+)", "SSH-2.0-OpenSSH_9.6p1 Ubuntu")
+m.group(1)   # '9.6p1'
+```
+
+Teste seus regex em https://regex101.com (escolha o "flavor" Python).
+Por que a **ordem** das assinaturas importa? FTP e SMTP começam os dois com `220`; se o regex genérico
+de FTP viesse primeiro, um servidor de e-mail seria chamado de FTP.
+
+## 12. TLS e certificados X.509
+
+**TLS** é a camada de criptografia do HTTPS, IMAPS, SMTPS etc. Depois do handshake TCP vem um
+**handshake TLS**: o cliente manda um *ClientHello*, o servidor responde com a versão escolhida, a
+cifra e o seu **certificado X.509**. Por isso, numa porta TLS, ficar esperando um banner não adianta:
+o servidor está esperando o *ClientHello*.
+
+O certificado diz:
+
+| Campo | Para que serve no reconhecimento |
+|---|---|
+| **Subject CN / SAN** | nomes de domínio (às vezes internos: `vpn.interno.empresa`) |
+| **Issuer** | quem assinou. Se for igual ao Subject, é **autoassinado** (comum em painéis esquecidos) |
+| **Validade** (`notAfter`) | certificado **expirado** = serviço abandonado, bom indício de risco |
+| Versão TLS | TLS 1.0/1.1 são obsoletos e inseguros; o normal hoje é 1.2 ou 1.3 |
+
+Um navegador **valida** o certificado e recusa os ruins. Um scanner faz o contrário: desliga a validação
+(`ssl.CERT_NONE`) para conseguir VER os ruins. Como não mandamos senha nenhuma pela conexão, isso não
+é um problema aqui. Veja `bytescan/tls.py`.
+
+Experimente:
+```bash
+openssl s_client -connect scanme.nmap.org:443 </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+```
+
+**SNI** (*Server Name Indication*): um mesmo IP pode hospedar vários sites HTTPS; o cliente diz no
+*ClientHello* qual nome quer. Hoje o ByteScan conecta só pelo IP, então pode receber o certificado
+"padrão" do servidor. Melhorar isso é um dos desafios do `GUIA.md`.
+
 ## Para ir além
 
 - `man nmap` e o livro gratuito *Nmap Network Scanning* (nmap.org/book)
 - RFC 9293 (TCP), seção sobre estabelecimento de conexão
+- `nmap-service-probes` (no GitHub do Nmap): as milhares de assinaturas de verdade, ótimo para comparar com as nossas
 - Wireshark: rode o byte-scan contra `127.0.0.1` com o Wireshark aberto na interface *loopback* e veja os SYN/ACK/RST de verdade.

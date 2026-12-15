@@ -4,6 +4,7 @@ Exemplos:
     python -m bytescan 127.0.0.1
     python -m bytescan scanme.nmap.org -p 22,80,443 --explain
     python -m bytescan 127.0.0.1 -p 1-1024 --json resultado.json
+    python -m bytescan 127.0.0.1 -p 22,443,2222 -sV
 """
 
 from __future__ import annotations
@@ -40,6 +41,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-p", "--ports", help="portas: 22 | 22,80 | 1-1024 | - (todas). Padrão: portas mais comuns")
     p.add_argument("-c", "--concurrency", type=int, default=300, help="conexões simultâneas (padrão 300)")
     p.add_argument("-t", "--timeout", type=float, default=1.0, help="segundos de espera por porta (padrão 1.0)")
+    p.add_argument(
+        "-sV", "--service-version", dest="version", action="store_true",
+        help="detecção de versão: probes ativos e handshake TLS (mais lento, mais preciso)",
+    )
     p.add_argument("--no-banner", action="store_true", help="não tentar ler o banner dos serviços")
     p.add_argument("-a", "--all", action="store_true", help="mostrar também portas fechadas/filtradas")
     p.add_argument("-e", "--explain", action="store_true", help="modo aprendizado: explica cada serviço encontrado")
@@ -83,7 +88,8 @@ def main(argv: list[str] | None = None) -> int:
                     ports,
                     concurrency=args.concurrency,
                     timeout=args.timeout,
-                    banner=not args.no_banner,
+                    banner=not args.no_banner or args.version,
+                    version=args.version,
                     on_result=lambda _r: progress.advance(task),
                 )
             )

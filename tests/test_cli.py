@@ -13,3 +13,12 @@ def test_cli_json_na_tela(capsys):
 
 def test_cli_porta_invalida():
     assert main(["127.0.0.1", "-p", "99999"]) == 2
+
+
+def test_cli_sV_no_json(capsys):
+    code = main(["127.0.0.1", "-p", "1", "-sV", "--json", "-"])
+    assert code == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["version_detection"] is True
+    r = data["results"][0]
+    assert {"version", "method", "tls"} <= r.keys()

@@ -63,3 +63,52 @@ async def test_scan_varias_portas():
     assert estados[aberta] == PortState.OPEN
     assert estados[fechada] == PortState.CLOSED
     assert [r.port for r in report.open_ports()] == [aberta]
+
+
+async def test_ssh_em_porta_nao_padrao_e_reconhecido():
+    # O caso clássico: SSH numa porta aleatória (como a 2222).
+    server = await start_server(b"SSH-2.0-OpenSSH_9.6p1 Ubuntu\r\n")
+    port = server.sockets[0].getsockname()[1]
+    async with server:
+        r = await scan_port("127.0.0.1", port, timeout=1)
+    assert r.service == "ssh"
+    assert r.version == "OpenSSH 9.6p1"
+    assert r.method == "banner"
+
+
+async def test_sem_banner_fica_o_palpite_da_porta():
+    server = await start_server(None)
+    port = server.sockets[0].getsockname()[1]
+    async with server:
+        r = await scan_port("127.0.0.1", port, timeout=1, banner_timeout=0.3)
+    assert r.method == "port"
+    assert r.version is None
+
+
+async def test_sV_manda_probe_http_em_porta_calada():
+    """Um site numa porta estranha só responde se a gente falar primeiro."""
+
+    async def handle(reader, writer):
+        try:
+            await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 2)
+            writer.write(b"HTTP/1.0 200 OK\r\nServer: Werkzeug/3.0.1 Python/3.12\r\n\r\n")
+            await writer.drain()
+        except (asyncio.TimeoutError, asyncio.IncompleteReadError):
+            pass
+        writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    async with server:
+        sem_sv = await scan_port("127.0.0.1", port, timeout=1, banner_timeout=0.3)
+        com_sv = await scan_port("127.0.0.1", port, timeout=1, banner_timeout=0.3, version=True)
+    assert sem_sv.method == "port"
+    assert com_sv.service == "http"
+    assert com_sv.version == "Werkzeug/3.0.1 Python/3.12"
+
+
+def test_banner_binario_fica_legivel():
+    from bytescan.scanner import _clean_banner
+
+    raw = b"J\x00\x00\x00\x0a8.0.36\x00\x08\x00\x00\x00abcdefgh\x00"
+    assert _clean_banner(raw) == "[binário] 8.0.36 abcdefgh"
