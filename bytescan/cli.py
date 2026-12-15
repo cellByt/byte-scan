@@ -1,0 +1,106 @@
+"""Interface de linha de comando (o que você digita no terminal).
+
+Exemplos:
+    python -m bytescan 127.0.0.1
+    python -m bytescan scanme.nmap.org -p 22,80,443 --explain
+    python -m bytescan 127.0.0.1 -p 1-1024 --json resultado.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+
+from rich.console import Console
+from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
+
+from . import __version__
+from .output import print_table, to_json
+from .scanner import scan
+from .targets import TOP_PORTS, expand_target, parse_ports
+
+BANNER = r"""[bold magenta]
+  _           _
+ | |__  _   _| |_ ___   ___  ___ __ _ _ __
+ | '_ \| | | | __/ _ \ / __|/ __/ _` | '_ \
+ | |_) | |_| | ||  __/ \__ \ (_| (_| | | | |
+ |_.__/ \__, |\__\___| |___/\___\__,_|_| |_|
+        |___/[/]  [dim]v{version} - use apenas em alvos autorizados[/]
+"""
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="bytescan",
+        description="Scanner de portas TCP estilo Nmap, feito para aprender redes.",
+        epilog="Só escaneie sistemas seus ou com permissão (ex: 127.0.0.1, scanme.nmap.org).",
+    )
+    p.add_argument("targets", nargs="+", help="IP, nome ou rede CIDR (ex: 127.0.0.1 scanme.nmap.org 10.0.0.0/30)")
+    p.add_argument("-p", "--ports", help="portas: 22 | 22,80 | 1-1024 | - (todas). Padrão: portas mais comuns")
+    p.add_argument("-c", "--concurrency", type=int, default=300, help="conexões simultâneas (padrão 300)")
+    p.add_argument("-t", "--timeout", type=float, default=1.0, help="segundos de espera por porta (padrão 1.0)")
+    p.add_argument("--no-banner", action="store_true", help="não tentar ler o banner dos serviços")
+    p.add_argument("-a", "--all", action="store_true", help="mostrar também portas fechadas/filtradas")
+    p.add_argument("-e", "--explain", action="store_true", help="modo aprendizado: explica cada serviço encontrado")
+    p.add_argument("--json", metavar="ARQUIVO", help="salvar resultado em JSON ('-' para imprimir na tela)")
+    p.add_argument("-V", "--version", action="version", version=f"bytescan {__version__}")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    console = Console(stderr=args.json == "-")
+
+    try:
+        ports = parse_ports(args.ports) if args.ports else TOP_PORTS
+        hosts: list[str] = []
+        for t in args.targets:
+            for h in expand_target(t):
+                if h not in hosts:
+                    hosts.append(h)
+    except ValueError as exc:
+        console.print(f"[red]Erro:[/] {exc}")
+        return 2
+
+    console.print(BANNER.format(version=__version__))
+    console.print(f"Escaneando [cyan]{len(hosts)}[/] host(s) x [cyan]{len(ports)}[/] porta(s)...\n")
+
+    total = len(hosts) * len(ports)
+    with Progress(
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TextColumn("{task.completed}/{task.total}"),
+        TimeElapsedColumn(),
+        console=console,
+        transient=True,
+    ) as progress:
+        task = progress.add_task("scan", total=total)
+        try:
+            report = asyncio.run(
+                scan(
+                    hosts,
+                    ports,
+                    concurrency=args.concurrency,
+                    timeout=args.timeout,
+                    banner=not args.no_banner,
+                    on_result=lambda _r: progress.advance(task),
+                )
+            )
+        except KeyboardInterrupt:
+            console.print("[yellow]Interrompido pelo usuário.[/]")
+            return 130
+
+    print_table(report, console, show_closed=args.all, explain_mode=args.explain)
+
+    if args.json == "-":
+        print(to_json(report))
+    elif args.json:
+        with open(args.json, "w", encoding="utf-8") as fh:
+            fh.write(to_json(report))
+        console.print(f"[dim]JSON salvo em {args.json}[/]")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
