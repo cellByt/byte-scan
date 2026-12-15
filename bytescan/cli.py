@@ -5,6 +5,7 @@ Exemplos:
     python -m bytescan scanme.nmap.org -p 22,80,443 --explain
     python -m bytescan 127.0.0.1 -p 1-1024 --json resultado.json
     python -m bytescan 127.0.0.1 -p 22,443,2222 -sV
+    python -m bytescan --gui            # abre a interface gráfica no navegador
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Scanner de portas TCP estilo Nmap, feito para aprender redes.",
         epilog="Só escaneie sistemas seus ou com permissão (ex: 127.0.0.1, scanme.nmap.org).",
     )
-    p.add_argument("targets", nargs="+", help="IP, nome ou rede CIDR (ex: 127.0.0.1 scanme.nmap.org 10.0.0.0/30)")
+    p.add_argument("targets", nargs="*", help="IP, nome ou rede CIDR (ex: 127.0.0.1 scanme.nmap.org 10.0.0.0/30)")
     p.add_argument("-p", "--ports", help="portas: 22 | 22,80 | 1-1024 | - (todas). Padrão: portas mais comuns")
     p.add_argument("-c", "--concurrency", type=int, default=300, help="conexões simultâneas (padrão 300)")
     p.add_argument("-t", "--timeout", type=float, default=1.0, help="segundos de espera por porta (padrão 1.0)")
@@ -49,13 +50,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-a", "--all", action="store_true", help="mostrar também portas fechadas/filtradas")
     p.add_argument("-e", "--explain", action="store_true", help="modo aprendizado: explica cada serviço encontrado")
     p.add_argument("--json", metavar="ARQUIVO", help="salvar resultado em JSON ('-' para imprimir na tela)")
+    g = p.add_argument_group("interface gráfica")
+    g.add_argument("--gui", action="store_true", help="abre a interface gráfica no navegador (servidor local)")
+    g.add_argument("--gui-port", type=int, default=8765, metavar="PORTA", help="porta local da GUI (padrão 8765; 0 = qualquer livre)")
+    g.add_argument("--no-browser", action="store_true", help="não abrir o navegador sozinho (só mostra o link)")
     p.add_argument("-V", "--version", action="version", version=f"bytescan {__version__}")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     console = Console(stderr=args.json == "-")
+
+    if args.gui:
+        from .gui import run_gui  # import só quando precisa
+
+        return run_gui(port=args.gui_port, open_browser=not args.no_browser, console=console)
+    if not args.targets:
+        parser.error("informe pelo menos um alvo (ou use --gui)")
 
     try:
         ports = parse_ports(args.ports) if args.ports else TOP_PORTS

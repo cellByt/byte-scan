@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bytescan"
-version = "0.2.0"
+version = "0.3.0"
 description = "Scanner de portas TCP estilo Nmap, feito do zero para aprender redes"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,9 +16,13 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [project.scripts]
 bytescan = "bytescan.cli:main"
+bytescan-gui = "bytescan.gui.server:main"
 
 [tool.setuptools]
-packages = ["bytescan"]
+packages = ["bytescan", "bytescan.gui"]
+
+[tool.setuptools.package-data]
+"bytescan.gui" = ["static/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

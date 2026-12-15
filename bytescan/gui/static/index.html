@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ByteScan</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">⬢</span>
+      <h1>ByteScan</h1>
+      <span class="tag">scanner de portas para aprender redes</span>
+    </div>
+    <p class="ethics">⚠ Escaneie apenas sistemas seus ou com permissão (ex.: 127.0.0.1, scanme.nmap.org).</p>
+  </header>
+
+  <main>
+    <form id="form" class="panel" autocomplete="off">
+      <label class="wide">Alvos
+        <input name="targets" id="targets" required placeholder="127.0.0.1  scanme.nmap.org  192.168.0.0/30" value="127.0.0.1">
+      </label>
+      <label>Portas
+        <input name="ports" id="ports" placeholder="vazio = mais comuns · 22,80 · 1-1024 · -">
+      </label>
+      <label>Concorrência
+        <input name="concurrency" id="concurrency" type="number" min="1" max="1000" value="300">
+      </label>
+      <label>Timeout (s)
+        <input name="timeout" id="timeout" type="number" min="0.1" max="10" step="0.1" value="1.0">
+      </label>
+      <div class="toggles">
+        <label class="check"><input type="checkbox" id="sv"> <span><b>-sV</b> detecção de versão (probes + TLS)</span></label>
+        <label class="check"><input type="checkbox" id="explain" checked> <span><b>--explain</b> modo aprendizado</span></label>
+        <label class="check"><input type="checkbox" id="all"> <span><b>--all</b> mostrar fechadas/filtradas</span></label>
+      </div>
+      <div class="actions">
+        <button type="submit" id="start">▶ Escanear</button>
+        <button type="button" id="stop" class="secondary" disabled>■ Parar</button>
+        <button type="button" id="export" class="secondary" disabled>⤓ JSON</button>
+      </div>
+    </form>
+
+    <section class="panel" id="status-panel">
+      <div class="progress"><div id="bar"></div></div>
+      <div class="stats">
+        <span id="status">Pronto para escanear.</span>
+        <span class="chips">
+          <span class="chip open" id="n-open">0 abertas</span>
+          <span class="chip closed" id="n-closed">0 fechadas</span>
+          <span class="chip filtered" id="n-filtered">0 filtradas</span>
+        </span>
+      </div>
+    </section>
+
+    <section id="results"></section>
+
+    <details class="panel legend">
+      <summary>O que significa cada coisa?</summary>
+      <ul>
+        <li><b class="s-open">open</b>: chegou SYN/ACK, tem serviço escutando.</li>
+        <li><b class="s-closed">closed</b>: chegou RST, a máquina está viva mas não há nada na porta.</li>
+        <li><b class="s-filtered">filtered</b>: silêncio até o timeout, provavelmente um firewall.</li>
+        <li><b>serviço?</b> com interrogação: só um palpite pelo número da porta.</li>
+        <li><b>🔒</b>: a porta fala TLS; mostramos o certificado. Vermelho = expirado, autoassinado ou TLS antigo.</li>
+      </ul>
+      <p>Mais em <code>docs/CONCEITOS.md</code>.</p>
+    </details>
+  </main>
+
+  <template id="host-tpl">
+    <div class="panel host">
+      <h2><span class="host-name"></span> <small class="host-count"></small></h2>
+      <table>
+        <thead><tr><th>Porta</th><th>Estado</th><th>Serviço</th><th>Versão</th><th>Banner / TLS</th><th class="col-explain">O que é</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty">Nenhuma porta aberta até agora.</p>
+    </div>
+  </template>
+</body>
+</html>

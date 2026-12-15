@@ -38,6 +38,41 @@ Use apenas em:
   (CN, validade, autoassinado, versão do TLS), como o `nmap -sV`
 - 🆕 **Modo `--explain`**: explica em português o que é cada serviço encontrado e por que ele importa. Feito para quem está aprendendo, e o Nmap não tem.
 
+## 🖥️ Interface gráfica
+
+```bash
+bytescan --gui
+```
+
+Abre o ByteScan no navegador: formulário com alvos, portas e opções (`-sV`, `--explain`, `--all`),
+resultados chegando **ao vivo** porta por porta, certificados TLS destacados e botão para baixar o JSON.
+É um servidor web local (só `127.0.0.1`, protegido por token), sem nenhuma dependência nova.
+
+![GUI do ByteScan](docs/img/gui.png)
+
+## 📸 Demonstração
+
+Capturas de um teste real contra um laboratório local (SSH falso na 2222, MySQL na 3306, Redis na 6379,
+HTTPS autoassinado na 8443 e `python -m http.server` na 31337).
+
+**CLI com `-sV --explain`**: o banner revela o serviço e a versão, e o certificado TLS aparece em vermelho
+por ser autoassinado.
+
+![CLI com -sV e --explain](docs/img/cli-sV-explain.png)
+
+**A mesma varredura sem `-sV`**: a 8443 fica só no palpite (`https-alt`) e o site da 31337 aparece como `unknown`.
+
+![CLI sem -sV](docs/img/cli-sem-sV.png)
+
+<details>
+<summary>Mais telas da GUI (tela inicial, scan interrompido, erro de validação)</summary>
+
+![GUI: tela inicial](docs/img/gui-inicio.png)
+![GUI: scan de 1-65535 interrompido pelo botão Parar](docs/img/gui-parado.png)
+![GUI: erro de porta inválida](docs/img/gui-erro.png)
+
+</details>
+
 ## Instalação
 
 ```bash
@@ -99,6 +134,9 @@ mostra o certificado.
 | `-e, --explain` | modo aprendizado (diz também se o serviço foi palpite ou confirmado) |
 | `--no-banner` | não lê banners (mais rápido) |
 | `--json ARQ` | salva JSON (`-` imprime na tela) |
+| `--gui` | abre a interface gráfica no navegador |
+| `--gui-port N` | porta local da GUI (padrão 8765; `0` = qualquer livre) |
+| `--no-browser` | com `--gui`, só mostra o link em vez de abrir o navegador |
 
 ## Como funciona (versão curta)
 
@@ -127,13 +165,14 @@ bytescan/
   tls.py        → handshake TLS e leitura do certificado X.509
   services.py   → porta → serviço provável + explicações do --explain
   models.py     → estruturas de dados (PortResult, ScanReport)
+  gui/          → interface gráfica: servidor local (server.py) + página (static/)
   output.py     → tabela colorida e JSON
 tests/          → testes com servidores falsos em 127.0.0.1 (nada vai para a internet)
 docs/
   CONCEITOS.md  → os conceitos de rede por trás de cada etapa
   GUIA.md       → guia passo a passo para estudar e evoluir o código
   ROADMAP.md    → as próximas etapas
-  adr/          → decisões de arquitetura e o porquê de cada uma (0001 base, 0002 detecção)
+  adr/          → decisões de arquitetura e o porquê de cada uma (0001 base, 0002 detecção, 0003 GUI)
 ```
 
 ## Roadmap
@@ -142,6 +181,7 @@ docs/
 |---|---|---|
 | 1 | TCP connect scan, banner, saída bonita, JSON, `--explain` | ✅ |
 | 2 | Detecção de serviço/versão pelo banner (assinaturas), `-sV`, certificados TLS | ✅ |
+| GUI | Interface gráfica no navegador (`--gui`) | ✅ |
 | 3 | Descoberta de hosts (ping sweep TCP/ICMP) | 🔜 |
 | 4 | **SYN scan** ("half-open") com pacotes crus via Scapy | ⏳ |
 | 5 | UDP scan | ⏳ |
