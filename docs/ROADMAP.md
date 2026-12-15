@@ -21,6 +21,13 @@ testes e uma seção nova em `CONCEITOS.md`.
 - Conceitos novos: expressões regulares, TLS, certificados X.509 (seções 10 a 12 de `CONCEITOS.md`)
 - Ideias para depois: SNI com o nome digitado pelo usuário, mais assinaturas (PostgreSQL, RDP, SMB)
 
+## ✅ Extra: interface gráfica (`--gui`)
+- [x] Servidor web local só com a biblioteca padrão (`http.server`), resultados ao vivo por Server-Sent Events
+- [x] Formulário com alvos, portas, concorrência, timeout, `-sV`, `--explain`, `--all`; exportar JSON
+- [x] Segurança de servidor local: token por execução, checagem de `Host` (DNS rebinding), CSP e `textContent` contra XSS
+- Conceitos: HTTP, SSE, CSRF/DNS rebinding, XSS
+- Ideias para depois: histórico de scans, comparar dois scans (liga com o `--diff` da Etapa 6), modo escuro/claro
+
 ## 🔜 Etapa 3: descoberta de hosts
 - [ ] "Ping" TCP (tentar 80/443 e considerar vivo se vier SYN/ACK **ou** RST)
 - [ ] ICMP echo (precisa de admin) com fallback para o TCP

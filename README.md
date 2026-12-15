@@ -38,6 +38,18 @@ Use apenas em:
   (CN, validade, autoassinado, versão do TLS), como o `nmap -sV`
 - 🆕 **Modo `--explain`**: explica em português o que é cada serviço encontrado e por que ele importa. Feito para quem está aprendendo, e o Nmap não tem.
 
+## 🖥️ Interface gráfica
+
+```bash
+bytescan --gui
+```
+
+Abre o ByteScan no navegador: formulário com alvos, portas e opções (`-sV`, `--explain`, `--all`),
+resultados chegando **ao vivo** porta por porta, certificados TLS destacados e botão para baixar o JSON.
+É um servidor web local (só `127.0.0.1`, protegido por token), sem nenhuma dependência nova.
+
+![GUI do ByteScan](docs/img/gui.png)
+
 ## Instalação
 
 ```bash
@@ -99,6 +111,9 @@ mostra o certificado.
 | `-e, --explain` | modo aprendizado (diz também se o serviço foi palpite ou confirmado) |
 | `--no-banner` | não lê banners (mais rápido) |
 | `--json ARQ` | salva JSON (`-` imprime na tela) |
+| `--gui` | abre a interface gráfica no navegador |
+| `--gui-port N` | porta local da GUI (padrão 8765; `0` = qualquer livre) |
+| `--no-browser` | com `--gui`, só mostra o link em vez de abrir o navegador |
 
 ## Como funciona (versão curta)
 
@@ -127,13 +142,14 @@ bytescan/
   tls.py        → handshake TLS e leitura do certificado X.509
   services.py   → porta → serviço provável + explicações do --explain
   models.py     → estruturas de dados (PortResult, ScanReport)
+  gui/          → interface gráfica: servidor local (server.py) + página (static/)
   output.py     → tabela colorida e JSON
 tests/          → testes com servidores falsos em 127.0.0.1 (nada vai para a internet)
 docs/
   CONCEITOS.md  → os conceitos de rede por trás de cada etapa
   GUIA.md       → guia passo a passo para estudar e evoluir o código
   ROADMAP.md    → as próximas etapas
-  adr/          → decisões de arquitetura e o porquê de cada uma (0001 base, 0002 detecção)
+  adr/          → decisões de arquitetura e o porquê de cada uma (0001 base, 0002 detecção, 0003 GUI)
 ```
 
 ## Roadmap
@@ -142,6 +158,7 @@ docs/
 |---|---|---|
 | 1 | TCP connect scan, banner, saída bonita, JSON, `--explain` | ✅ |
 | 2 | Detecção de serviço/versão pelo banner (assinaturas), `-sV`, certificados TLS | ✅ |
+| GUI | Interface gráfica no navegador (`--gui`) | ✅ |
 | 3 | Descoberta de hosts (ping sweep TCP/ICMP) | 🔜 |
 | 4 | **SYN scan** ("half-open") com pacotes crus via Scapy | ⏳ |
 | 5 | UDP scan | ⏳ |

@@ -47,7 +47,8 @@ def _banner_cell(r: PortResult) -> str:
     return "\n".join(l for l in lines if l)
 
 
-def _explain_cell(r: PortResult) -> str:
+def explain_text(r: PortResult) -> str:
+    """Explicação do --explain em texto puro (usada na tabela e na GUI)."""
     text = explain(r.port, r.service) or ""
     if r.state != PortState.OPEN:
         return text
@@ -93,7 +94,7 @@ def print_table(
                 _banner_cell(r),
             ]
             if explain_mode:
-                cells.append(_explain_cell(r))
+                cells.append(escape(explain_text(r)))
             table.add_row(*cells)
 
         if visible:

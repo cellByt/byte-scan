@@ -176,6 +176,35 @@ openssl s_client -connect scanme.nmap.org:443 </dev/null 2>/dev/null | openssl x
 *ClientHello* qual nome quer. Hoje o ByteScan conecta só pelo IP, então pode receber o certificado
 "padrão" do servidor. Melhorar isso é um dos desafios do `GUIA.md`.
 
+## 13. A GUI: um servidor web na sua máquina
+
+`bytescan --gui` sobe um **servidor HTTP** em `127.0.0.1` e abre o navegador nele. A página (HTML/CSS/JS
+em `bytescan/gui/static/`) é só a "casca"; quem escaneia continua sendo o mesmo `scanner.py`.
+
+**Server-Sent Events (SSE).** Para os resultados aparecerem ao vivo, o navegador abre
+`/api/scan?...` com `new EventSource(url)` e o servidor vai escrevendo, sem fechar a resposta:
+
+```
+event: result
+data: {"host": "127.0.0.1", "port": 22, "state": "open", ...}
+
+```
+
+Cada bloco termina com uma linha em branco. É HTTP comum, de mão única (servidor → navegador),
+mais simples que WebSocket.
+
+**Por que um servidor local precisa de segurança?** Porque o seu navegador também visita sites de
+terceiros, e qualquer página pode mandar o navegador fazer um pedido para `http://127.0.0.1:8765`:
+
+| Ataque | O que seria | Defesa no ByteScan |
+|---|---|---|
+| **CSRF** | um site faz seu navegador chamar `/api/scan` e usar seu PC para escanear alguém | **token** aleatório a cada execução, exigido em toda chamada (como no Jupyter) |
+| **DNS rebinding** | `malicioso.com` passa a apontar para `127.0.0.1` e o navegador acha que é "o mesmo site" | só aceitamos pedidos com `Host: 127.0.0.1:PORTA` ou `localhost:PORTA` |
+| **XSS** | um alvo manda um banner com `<script>` e ele roda na sua página | o JS usa `textContent` (nunca `innerHTML`) e o servidor manda **CSP** proibindo scripts de fora |
+
+Experimente: abra a GUI e apague o `?token=...` da URL. Depois rode
+`curl -H "Host: evil.com" "http://127.0.0.1:8765/?token=SEU_TOKEN"` e veja o 403.
+
 ## Para ir além
 
 - `man nmap` e o livro gratuito *Nmap Network Scanning* (nmap.org/book)
