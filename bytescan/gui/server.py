@@ -95,6 +95,13 @@ def build_job(qs: dict[str, list[str]]) -> dict:
     }
 
 
+# Fontes servidas localmente (a CSP proíbe buscar nada fora deste servidor).
+FONTS = {
+    "/fonts/chivo.woff2": "fonts/chivo.woff2",
+    "/fonts/chivo-mono.woff2": "fonts/chivo-mono.woff2",
+}
+
+
 class ClientGone(Exception):
     """O navegador fechou a conexão (usuário clicou em Parar ou fechou a aba)."""
 
@@ -120,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'none'; script-src 'self'; style-src 'self'; "
-            "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
+            "connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; "
             "frame-ancestors 'none'",
         )
         self.end_headers()
@@ -158,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             self._static("app.js", "text/javascript; charset=utf-8")
         elif url.path == "/style.css":
             self._static("style.css", "text/css; charset=utf-8")
+        elif url.path in FONTS:
+            self._static(FONTS[url.path], "font/woff2")
         elif url.path == "/api/scan":
             if not self._token_ok(qs):
                 self._json(HTTPStatus.FORBIDDEN, {"error": "token inválido"})
@@ -167,7 +176,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(HTTPStatus.NOT_FOUND, {"error": "não encontrado"})
 
     def _static(self, name: str, ctype: str) -> None:
-        body = resources.files(__package__).joinpath("static", name).read_bytes()
+        node = resources.files(__package__).joinpath("static")
+        for part in name.split("/"):
+            node = node.joinpath(part)
+        body = node.read_bytes()
         self._send(HTTPStatus.OK, body, ctype)
 
     # --- o scan, transmitido com Server-Sent Events -----------------------------
@@ -199,6 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             self._event("start", {
                 "hosts": job["hosts"],
                 "ports": len(job["ports"]),
+                "port_list": job["ports"],
                 "total": len(job["hosts"]) * len(job["ports"]),
                 "version": job["version"],
             })

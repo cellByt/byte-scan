@@ -44,8 +44,10 @@ Use apenas em:
 bytescan --gui
 ```
 
-Abre o ByteScan no navegador: formulário com alvos, portas e opções (`-sV`, `--explain`, `--all`),
-resultados chegando **ao vivo** porta por porta, certificados TLS destacados e botão para baixar o JSON.
+Abre o ByteScan no navegador. O visual imita a frente de um switch de rede: cada porta escaneada é
+um LED que acende **ao vivo** (verde = aberta, âmbar = filtrada, cinza = fechada). Abaixo do painel
+vem a tabela com serviço, versão, certificado TLS e a explicação do `--explain`. A página também mostra
+o **comando equivalente no terminal**, para você aprender a CLI enquanto usa a GUI.
 É um servidor web local (só `127.0.0.1`, protegido por token), sem nenhuma dependência nova.
 
 ![GUI do ByteScan](docs/img/gui.png)
@@ -65,11 +67,12 @@ por ser autoassinado.
 ![CLI sem -sV](docs/img/cli-sem-sV.png)
 
 <details>
-<summary>Mais telas da GUI (tela inicial, scan interrompido, erro de validação)</summary>
+<summary>Mais telas da GUI (tela inicial, todas as 65535 portas, erro, celular)</summary>
 
 ![GUI: tela inicial](docs/img/gui-inicio.png)
-![GUI: scan de 1-65535 interrompido pelo botão Parar](docs/img/gui-parado.png)
-![GUI: erro de porta inválida](docs/img/gui-erro.png)
+![GUI: scan das 65535 portas, cada LED agrupa 128 portas](docs/img/gui-todas-as-portas.png)
+![GUI: alvo vazio](docs/img/gui-erro.png)
+<img src="docs/img/gui-celular.png" alt="GUI no celular" width="320">
 
 </details>
 

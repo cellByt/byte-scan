@@ -1,0 +1,3 @@
+Chivo e Chivo Mono: Copyright 2019 The Chivo Project Authors (https://github.com/Omnibus-Type/Chivo)
+Licenciadas sob a SIL Open Font License, Version 1.1: https://openfontlicense.org
+Arquivos obtidos do Google Fonts (subconjunto latin).

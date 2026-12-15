@@ -85,7 +85,7 @@ def test_bloqueia_dns_rebinding(gui):
 
 
 def test_arquivos_estaticos(gui):
-    for path in ("/app.js", "/style.css"):
+    for path in ("/app.js", "/style.css", "/fonts/chivo.woff2", "/fonts/chivo-mono.woff2"):
         resp, body = get(gui, path)
         assert resp.status == 200 and body
 
@@ -104,6 +104,7 @@ def test_scan_transmitido_por_sse(gui, ssh_server):
     events = parse_sse(body)
     nomes = [e[0] for e in events]
     assert nomes == ["start", "result", "done"]
+    assert events[0][1]["port_list"] == [ssh_server]
     result = events[1][1]
     assert result["state"] == "open"
     assert result["service"] == "ssh"
@@ -131,3 +132,9 @@ def test_build_job_aceita_varios_alvos():
     assert job["hosts"] == ["127.0.0.1"]
     assert job["ports"] == [22, 80]
     assert job["version"] is True and job["banner"] is True
+
+
+def test_nao_serve_arquivos_fora_da_lista(gui):
+    for path in ("/fonts/../server.py", "/static/app.js", "/fonts/OFL.txt"):
+        resp, _ = get(gui, path)
+        assert resp.status == 404
