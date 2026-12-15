@@ -1,7 +1,6 @@
-# byte-scan 🔍
+# ByteScan 🔍
 
 > Scanner de portas TCP estilo **Nmap**, escrito do zero em Python para aprender redes e segurança.
-> *(Nome provisório.)*
 
 ```
   _           _
@@ -12,7 +11,7 @@
         |___/
 ```
 
-O objetivo não é substituir o Nmap, e sim **entender como ele funciona por dentro** construindo
+O objetivo do ByteScan não é substituir o Nmap, e sim **entender como ele funciona por dentro** construindo
 cada peça: handshake TCP, concorrência, captura de banner, detecção de serviço, SYN scan com
 pacotes crus e, no fim, recursos voltados para **nuvem** que o Nmap não tem.
 

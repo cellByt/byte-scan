@@ -44,6 +44,6 @@ testes e uma seção nova em `CONCEITOS.md`.
 - [ ] `--diff`: compara dois JSONs e mostra portas que abriram/fecharam (bom para monitorar a própria infra na nuvem)
 
 ## ⏳ Etapa 7: acabamento
-- [ ] Escolher o nome final 😄
+- [x] Escolher o nome final: **ByteScan** 😄
 - [ ] Publicar no PyPI, badge de CI, GIF de demonstração no README
 - [ ] Benchmark contra o Nmap em `127.0.0.1` e em lab com Docker
