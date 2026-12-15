@@ -22,7 +22,7 @@ bytescan-gui = "bytescan.gui.server:main"
 packages = ["bytescan", "bytescan.gui"]
 
 [tool.setuptools.package-data]
-"bytescan.gui" = ["static/*"]
+"bytescan.gui" = ["static/*", "static/fonts/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
