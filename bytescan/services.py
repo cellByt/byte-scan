@@ -2,7 +2,7 @@
 
 IMPORTANTE: isso é só um *palpite* baseado no número da porta. Um servidor
 SSH pode rodar na porta 2222 e um site na 31337. A detecção de verdade vem
-do banner (o que o serviço responde), que é a Etapa 2 do roadmap.
+do banner (o que o serviço responde): veja `signatures.py` (Etapa 2).
 
 O modo `--explain` (o "algo a mais" que o Nmap não tem) usa a coluna de
 explicação para ensinar o que é cada serviço e por que ele importa.
@@ -56,7 +56,24 @@ def service_name(port: int) -> str:
     return "unknown"
 
 
-def explain(port: int) -> str | None:
-    """Explicação didática do serviço, ou None se não conhecemos."""
+# Explicações por NOME, para quando o banner revela o serviço numa porta
+# diferente da padrão (ex.: ssh na 2222). Montado a partir da tabela acima.
+EXPLAIN_BY_NAME: dict[str, str] = {}
+for _name, _text in KNOWN_SERVICES.values():
+    EXPLAIN_BY_NAME.setdefault(_name, _text)
+EXPLAIN_BY_NAME.update({
+    "https": KNOWN_SERVICES[443][1],
+    "ssl/unknown": "Fala TLS (criptografado), mas não reconhecemos o serviço por dentro.",
+})
+
+
+def explain(port: int, service: str | None = None) -> str | None:
+    """Explicação didática do serviço, ou None se não conhecemos.
+
+    Se `service` for informado (veio do banner), ele tem prioridade sobre
+    o número da porta.
+    """
+    if service and service in EXPLAIN_BY_NAME:
+        return EXPLAIN_BY_NAME[service]
     entry = KNOWN_SERVICES.get(port)
     return entry[1] if entry else None

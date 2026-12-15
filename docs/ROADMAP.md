@@ -12,14 +12,16 @@ testes e uma seção nova em `CONCEITOS.md`.
 - [x] Modo `--explain` (diferencial didático)
 - [x] Testes com servidores locais falsos
 
-## 🔜 Etapa 2: detecção de serviço e versão (`-sV` simplificado)
-- [ ] Arquivo `signatures.py` com regex → (serviço, versão). Ex.: `^SSH-([\d.]+)-OpenSSH_([\w.]+)` → `ssh / OpenSSH 9.6`
-- [ ] Usar o banner para corrigir o palpite da porta (o caso SSH na 2222)
-- [ ] Probes por protocolo: TLS handshake na 443 para ler o certificado (CN, validade)
-- [ ] Coluna VERSÃO na tabela
-- Conceitos novos: expressões regulares, TLS, certificados X.509
+## ✅ Etapa 2: detecção de serviço e versão (`-sV` simplificado)
+- [x] Arquivo `signatures.py` com regex → (serviço, versão). Ex.: `\ASSH-[\d.]+-OpenSSH_([\w.]+)` → `ssh / OpenSSH 9.6`
+- [x] Usar o banner para corrigir o palpite da porta (o caso SSH na 2222)
+- [x] Probes por protocolo: TLS handshake na 443/8443/993... para ler o certificado (CN, validade, autoassinado)
+- [x] Probe HTTP ativo em portas caladas (`-sV`), para achar sites em portas estranhas
+- [x] Coluna VERSÃO na tabela e campos `version`, `method`, `tls` no JSON
+- Conceitos novos: expressões regulares, TLS, certificados X.509 (seções 10 a 12 de `CONCEITOS.md`)
+- Ideias para depois: SNI com o nome digitado pelo usuário, mais assinaturas (PostgreSQL, RDP, SMB)
 
-## ⏳ Etapa 3: descoberta de hosts
+## 🔜 Etapa 3: descoberta de hosts
 - [ ] "Ping" TCP (tentar 80/443 e considerar vivo se vier SYN/ACK **ou** RST)
 - [ ] ICMP echo (precisa de admin) com fallback para o TCP
 - [ ] Só escanear portas dos hosts vivos (`-sn` e o comportamento padrão do Nmap)

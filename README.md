@@ -24,7 +24,7 @@ Use apenas em:
 - `scanme.nmap.org`, que o projeto Nmap disponibiliza **para testes leves**;
 - sistemas onde você tem permissão por escrito.
 
-## O que já funciona (Etapa 1 ✅)
+## O que já funciona (Etapas 1 e 2 ✅)
 
 - **TCP connect scan** assíncrono (centenas de portas em paralelo com `asyncio`)
 - Estados `open`, `closed` e `filtered`, como no Nmap
@@ -32,6 +32,10 @@ Use apenas em:
 - Alvos: IP, nome DNS ou rede CIDR (`192.168.0.0/30`)
 - Portas: `22`, `22,80,443`, `1-1024`, `-` (todas as 65535)
 - Tabela colorida no terminal + exportação **JSON**
+- **Detecção de serviço e versão** pelo banner, com assinaturas (regex): reconhece SSH na porta 2222,
+  `OpenSSH 9.6p1`, `nginx 1.24.0`, `MySQL 8.0.36`, Redis, FTP, SMTP, VNC...
+- **`-sV`**: probes ativos (manda `HEAD` em portas caladas) e **handshake TLS** para ler o certificado
+  (CN, validade, autoassinado, versão do TLS), como o `nmap -sV`
 - 🆕 **Modo `--explain`**: explica em português o que é cada serviço encontrado e por que ele importa. Feito para quem está aprendendo, e o Nmap não tem.
 
 ## Instalação
@@ -58,25 +62,32 @@ bytescan 127.0.0.1 -p 1-1024 --all
 
 # salvar em JSON
 bytescan 127.0.0.1 -p 1-1024 --json resultado.json
+
+# detecção de versão completa (probes + TLS)
+bytescan 127.0.0.1 -p 2222,3306,8443,31337 -sV --explain
 ```
 
 Também funciona sem instalar: `python -m bytescan 127.0.0.1`.
 
-Exemplo de saída:
+Exemplo de saída (`-sV`, laboratório local):
 
 ```
 Alvo: 127.0.0.1
-┏━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃    PORTA ┃ ESTADO ┃ SERVIÇO  ┃ BANNER                      ┃ O QUE É                                              ┃
-┡━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│   22/tcp │ closed │ ssh      │                             │ Acesso remoto seguro a servidores Linux.             │
-│ 2222/tcp │ open   │ unknown  │ SSH-2.0-OpenSSH_9.6 FakeLab │                                                      │
-│ 8000/tcp │ open   │ http-alt │ HTTP/1.0 200 OK             │ HTTP alternativo, comum em apps de desenvolvimento.  │
-└──────────┴────────┴──────────┴─────────────────────────────┴──────────────────────────────────────────────────────┘
+┏━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃     PORTA ┃ ESTADO ┃ SERVIÇO ┃ VERSÃO                        ┃ BANNER                                             ┃
+┡━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│  2222/tcp │ open   │ ssh     │ OpenSSH 9.6p1                 │ SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13             │
+│  3306/tcp │ open   │ mysql   │ MySQL 8.0.36                  │ [binário] 8.0.36 abcdefgh                          │
+│  8443/tcp │ open   │ https   │ nginx 1.24.0                  │ HTTP/1.1 200 OK                                    │
+│           │        │         │                               │ 🔒 TLSv1.3 · CN=painel.lab.local · até 2026-12-16  │
+│           │        │         │                               │ · ⚠ autoassinado                                   │
+│ 31337/tcp │ open   │ http    │ SimpleHTTP/0.6 Python/3.13.18 │ HTTP/1.0 200 OK                                    │
+└───────────┴────────┴─────────┴───────────────────────────────┴────────────────────────────────────────────────────┘
 ```
 
-Repare na porta 2222: o banner diz que é SSH, mas a coluna SERVIÇO diz `unknown`, porque hoje o
-palpite é só pelo número da porta. Corrigir isso é a **Etapa 2**.
+Repare: a 2222 e a 31337 não são portas "conhecidas", mas o banner entregou que são SSH e HTTP.
+Sem `-sV`, a 31337 aparece como `unknown` (o site fica calado até alguém falar com ele) e a 8443 não
+mostra o certificado.
 
 | Opção | O que faz |
 |---|---|
@@ -84,7 +95,8 @@ palpite é só pelo número da porta. Corrigir isso é a **Etapa 2**.
 | `-c, --concurrency` | conexões simultâneas (padrão 300) |
 | `-t, --timeout` | segundos de espera por porta (padrão 1.0) |
 | `-a, --all` | mostra portas fechadas/filtradas |
-| `-e, --explain` | modo aprendizado |
+| `-sV, --service-version` | detecção de versão: probes ativos + TLS (mais lento) |
+| `-e, --explain` | modo aprendizado (diz também se o serviço foi palpite ou confirmado) |
 | `--no-banner` | não lê banners (mais rápido) |
 | `--json ARQ` | salva JSON (`-` imprime na tela) |
 
@@ -110,7 +122,9 @@ A explicação completa, com TCP, UDP, portas, firewalls e o SYN scan, está em
 bytescan/
   cli.py        → argumentos de linha de comando e barra de progresso
   targets.py    → interpreta "1-1024", "10.0.0.0/30", nomes DNS
-  scanner.py    → o motor: connect scan assíncrono + banner grabbing
+  scanner.py    → o motor: connect scan assíncrono + banner grabbing + probes
+  signatures.py → banner → serviço e versão (regex, estilo nmap-service-probes)
+  tls.py        → handshake TLS e leitura do certificado X.509
   services.py   → porta → serviço provável + explicações do --explain
   models.py     → estruturas de dados (PortResult, ScanReport)
   output.py     → tabela colorida e JSON
@@ -119,7 +133,7 @@ docs/
   CONCEITOS.md  → os conceitos de rede por trás de cada etapa
   GUIA.md       → guia passo a passo para estudar e evoluir o código
   ROADMAP.md    → as próximas etapas
-  adr/          → decisões de arquitetura e o porquê de cada uma
+  adr/          → decisões de arquitetura e o porquê de cada uma (0001 base, 0002 detecção)
 ```
 
 ## Roadmap
@@ -127,8 +141,8 @@ docs/
 | Etapa | Tema | Status |
 |---|---|---|
 | 1 | TCP connect scan, banner, saída bonita, JSON, `--explain` | ✅ |
-| 2 | Detecção de serviço/versão pelo banner (assinaturas) | 🔜 |
-| 3 | Descoberta de hosts (ping sweep TCP/ICMP) | ⏳ |
+| 2 | Detecção de serviço/versão pelo banner (assinaturas), `-sV`, certificados TLS | ✅ |
+| 3 | Descoberta de hosts (ping sweep TCP/ICMP) | 🔜 |
 | 4 | **SYN scan** ("half-open") com pacotes crus via Scapy | ⏳ |
 | 5 | UDP scan | ⏳ |
 | 6 | Diferencial nuvem: alertas de exposição (Redis, Docker API, K8s, metadata) e relatório HTML | ⏳ |

@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 
+from .tls import TlsInfo
+
 
 class PortState(str, Enum):
     """Os estados possíveis de uma porta (os mesmos nomes que o Nmap usa).
@@ -31,9 +33,15 @@ class PortResult:
     host: str
     port: int
     state: PortState
-    service: str = "unknown"      # nome provável do serviço (pela porta)
+    service: str = "unknown"      # nome do serviço
     banner: str | None = None     # texto que o serviço mandou, se mandou
     latency_ms: float | None = None
+    version: str | None = None    # produto e versão, ex: "OpenSSH 9.6p1"
+    # Como chegamos no nome do serviço:
+    #   "port"   = palpite pelo número da porta (pode estar errado)
+    #   "banner" = uma assinatura casou com o que o serviço respondeu
+    method: str = "port"
+    tls: TlsInfo | None = None    # dados do certificado, se a porta fala TLS
 
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -49,6 +57,7 @@ class ScanReport:
     ports_scanned: int
     started_at: str
     duration_s: float = 0.0
+    version_detection: bool = False  # o scan rodou com -sV?
     results: list[PortResult] = field(default_factory=list)
 
     def open_ports(self) -> list[PortResult]:
@@ -60,5 +69,6 @@ class ScanReport:
             "ports_scanned": self.ports_scanned,
             "started_at": self.started_at,
             "duration_s": round(self.duration_s, 3),
+            "version_detection": self.version_detection,
             "results": [r.to_dict() for r in self.results],
         }
