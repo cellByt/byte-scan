@@ -50,6 +50,29 @@ resultados chegando **ao vivo** porta por porta, certificados TLS destacados e b
 
 ![GUI do ByteScan](docs/img/gui.png)
 
+## 📸 Demonstração
+
+Capturas de um teste real contra um laboratório local (SSH falso na 2222, MySQL na 3306, Redis na 6379,
+HTTPS autoassinado na 8443 e `python -m http.server` na 31337).
+
+**CLI com `-sV --explain`**: o banner revela o serviço e a versão, e o certificado TLS aparece em vermelho
+por ser autoassinado.
+
+![CLI com -sV e --explain](docs/img/cli-sV-explain.png)
+
+**A mesma varredura sem `-sV`**: a 8443 fica só no palpite (`https-alt`) e o site da 31337 aparece como `unknown`.
+
+![CLI sem -sV](docs/img/cli-sem-sV.png)
+
+<details>
+<summary>Mais telas da GUI (tela inicial, scan interrompido, erro de validação)</summary>
+
+![GUI: tela inicial](docs/img/gui-inicio.png)
+![GUI: scan de 1-65535 interrompido pelo botão Parar](docs/img/gui-parado.png)
+![GUI: erro de porta inválida](docs/img/gui-erro.png)
+
+</details>
+
 ## Instalação
 
 ```bash
