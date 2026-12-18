@@ -18,7 +18,7 @@ POR QUE ASYNCIO?
 Testar uma porta é 99% *esperar* a rede. Se testássemos uma de cada vez,
 1000 portas com timeout de 1s poderiam levar 1000s. Com asyncio, disparamos
 centenas de tentativas ao mesmo tempo em UMA thread, e o Python vai
-atendendo cada uma quando a resposta chega. Um `Semaphore` limita quantas
+atendendo cada uma quando a resposta chega. Um pool de `concurrency` tarefas limita quantas
 rodam juntas, para não estourar o limite de arquivos abertos do sistema
 nem inundar a rede (ver docs/adr/0001-arquitetura.md).
 """
@@ -229,18 +229,32 @@ async def scan(
         started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         version_detection=version,
     )
-    sem = asyncio.Semaphore(concurrency)
+    if concurrency < 1:
+        raise ValueError("concurrency precisa ser pelo menos 1")
 
-    async def worker(host: str, port: int) -> PortResult:
-        async with sem:  # no máximo `concurrency` conexões ao mesmo tempo
+    # Um "pool" de trabalhadores: `concurrency` tarefas que vão puxando o
+    # próximo par (host, porta) de um gerador compartilhado. Antes criávamos
+    # UMA tarefa por par de uma vez só; com 1024 hosts x 65535 portas isso
+    # seriam 67 milhões de objetos na memória antes do primeiro pacote sair.
+    pairs = ((h, p) for h in hosts for p in ports)
+    results: list[PortResult] = []
+
+    async def worker() -> None:
+        for host, port in pairs:  # seguro: asyncio roda tudo numa thread só
             result = await scan_port(host, port, timeout, banner, version=version)
-        if on_result:
-            on_result(result)
-        return result
+            results.append(result)
+            if on_result:
+                on_result(result)
 
     t0 = time.perf_counter()
-    tasks = [worker(h, p) for h in hosts for p in ports]
-    results = await asyncio.gather(*tasks)
+    total = len(hosts) * len(ports)
+    workers = [asyncio.create_task(worker()) for _ in range(min(concurrency, total))]
+    try:
+        await asyncio.gather(*workers)
+    finally:
+        for w in workers:  # se um falhar (ex.: navegador fechou), para os outros
+            w.cancel()
     report.duration_s = time.perf_counter() - t0
-    report.results = sorted(results, key=lambda r: (r.host, r.port))
+    order = {h: i for i, h in enumerate(hosts)}
+    report.results = sorted(results, key=lambda r: (order[r.host], r.port))
     return report

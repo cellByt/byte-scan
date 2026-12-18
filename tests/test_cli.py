@@ -22,3 +22,23 @@ def test_cli_sV_no_json(capsys):
     assert data["version_detection"] is True
     r = data["results"][0]
     assert {"version", "method", "tls"} <= r.keys()
+
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["127.0.0.1", "-c", "0"],          # antes travava para sempre
+        ["127.0.0.1", "-c", "-5"],
+        ["127.0.0.1", "-t", "0"],
+        ["127.0.0.1", "-t", "-1"],         # antes marcava tudo como filtrada
+        ["--gui", "--gui-port", "99999"],  # antes dava traceback
+        [],                                # sem alvo e sem --gui
+    ],
+)
+def test_cli_rejeita_opcoes_invalidas(args):
+    with pytest.raises(SystemExit) as exc:
+        main(args)
+    assert exc.value.code == 2

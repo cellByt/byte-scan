@@ -1,5 +1,9 @@
 # ByteScan 🔍
 
+[![testes](https://github.com/cellByt/byte-scan/actions/workflows/ci.yml/badge.svg)](https://github.com/cellByt/byte-scan/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+
 > Scanner de portas TCP estilo **Nmap**, escrito do zero em Python para aprender redes e segurança.
 
 ```
