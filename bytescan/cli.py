@@ -22,6 +22,10 @@ from .output import print_table, to_json
 from .scanner import scan
 from .targets import TOP_PORTS, expand_target, parse_ports
 
+# Limites de sanidade (os mesmos da GUI).
+MAX_CONCURRENCY = 5000
+MAX_TIMEOUT = 30.0
+
 BANNER = r"""[bold magenta]
   _           _
  | |__  _   _| |_ ___   ___  ___ __ _ _ __
@@ -62,6 +66,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     console = Console(stderr=args.json == "-")
+
+    # Validação antes de qualquer coisa: "-c 0" travava o scan para sempre.
+    if not 1 <= args.concurrency <= MAX_CONCURRENCY:
+        parser.error(f"--concurrency deve ficar entre 1 e {MAX_CONCURRENCY}")
+    if not 0 < args.timeout <= MAX_TIMEOUT:
+        parser.error(f"--timeout deve ser maior que 0 e no máximo {MAX_TIMEOUT:g} s")
+    if not 0 <= args.gui_port <= 65535:
+        parser.error("--gui-port deve ficar entre 0 e 65535")
 
     if args.gui:
         from .gui import run_gui  # import só quando precisa

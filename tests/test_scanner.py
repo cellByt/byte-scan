@@ -112,3 +112,36 @@ def test_banner_binario_fica_legivel():
 
     raw = b"J\x00\x00\x00\x0a8.0.36\x00\x08\x00\x00\x00abcdefgh\x00"
     assert _clean_banner(raw) == "[binário] 8.0.36 abcdefgh"
+
+
+async def test_scan_usa_no_maximo_concurrency_conexoes(monkeypatch):
+    """O pool nunca passa de `concurrency` tarefas ao mesmo tempo."""
+    from bytescan import scanner
+    from bytescan.models import PortResult
+
+    ativos = maximo = 0
+
+    async def falso(host, port, *a, **kw):
+        nonlocal ativos, maximo
+        ativos += 1
+        maximo = max(maximo, ativos)
+        await asyncio.sleep(0.001)
+        ativos -= 1
+        return PortResult(host, port, PortState.CLOSED)
+
+    monkeypatch.setattr(scanner, "scan_port", falso)
+    vistos = []
+    report = await scanner.scan(["10.0.0.2", "10.0.0.1"], list(range(1, 501)), concurrency=7,
+                                on_result=vistos.append)
+    assert maximo == 7
+    assert len(report.results) == len(vistos) == 1000
+    # mantém a ordem dos hosts como o usuário digitou, e portas em ordem
+    assert report.results[0].host == "10.0.0.2" and report.results[0].port == 1
+    assert report.results[-1].host == "10.0.0.1" and report.results[-1].port == 500
+
+
+async def test_scan_concurrency_zero_e_erro():
+    import pytest
+
+    with pytest.raises(ValueError):
+        await scan(["127.0.0.1"], [1], concurrency=0)
