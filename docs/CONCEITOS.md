@@ -205,6 +205,36 @@ terceiros, e qualquer página pode mandar o navegador fazer um pedido para `http
 Experimente: abra a GUI e apague o `?token=...` da URL. Depois rode
 `curl -H "Host: evil.com" "http://127.0.0.1:8765/?token=SEU_TOKEN"` e veja o 403.
 
+## 14. Descoberta de hosts: quem está ligado?
+
+Numa rede `/24` há 254 endereços e talvez 10 máquinas ligadas. Testar portas nos vazios é esperar timeout
+à toa. Por isso o ByteScan (como o Nmap) pergunta primeiro "tem alguém aí?".
+
+**ICMP** é o protocolo de avisos da internet. Ele não tem portas: vai direto dentro do pacote IP. O `ping` usa
+dois tipos dele, *echo request* (8) e *echo reply* (0):
+
+```
+ byte 0    byte 1    bytes 2-3   bytes 4-5       bytes 6-7   resto
+ tipo=8    código=0  checksum    identificador   sequência   payload
+```
+
+O **checksum** é uma soma de 16 em 16 bits com os bits invertidos no final. Quem recebe refaz a conta com o
+checksum incluído: se der zero, o pacote chegou inteiro. Veja `checksum` e `build_echo_request` em `discovery.py`.
+
+**Ping TCP:** muitos firewalls bloqueiam ICMP. Então batemos em portas comuns e olhamos se veio *qualquer* resposta:
+
+| Resposta | O que diz da porta | O que diz do host |
+|---|---|---|
+| SYN/ACK | aberta | **vivo** |
+| RST | fechada | **vivo** (quem diz "não" está em casa) |
+| silêncio | filtrada | não prova nada |
+
+**ARP:** na mesma rede local, antes de mandar um pacote IP o sistema pergunta "quem tem 192.168.0.7?" para
+descobrir o endereço MAC. Se ninguém responde, o Linux desiste com *host unreachable*. É por isso que o Nmap
+usa ARP em redes locais: nenhum firewall comum bloqueia, porque sem ARP a máquina não se comunica.
+
+**Limite:** "não respondeu" não é o mesmo que "desligado". Se você sabe que a máquina existe, use `-Pn`.
+
 ## Para ir além
 
 - `man nmap` e o livro gratuito *Nmap Network Scanning* (nmap.org/book)

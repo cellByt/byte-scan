@@ -103,14 +103,14 @@ def test_scan_transmitido_por_sse(gui, ssh_server):
     assert resp.getheader("Content-Type").startswith("text/event-stream")
     events = parse_sse(body)
     nomes = [e[0] for e in events]
-    assert nomes == ["start", "result", "done"]
-    assert events[0][1]["port_list"] == [ssh_server]
-    result = events[1][1]
+    assert nomes == ["discovering", "discovery", "start", "result", "done"]
+    assert events[2][1]["port_list"] == [ssh_server]
+    result = events[3][1]
     assert result["state"] == "open"
     assert result["service"] == "ssh"
     assert result["version"] == "OpenSSH 9.6p1"
     assert "o banner revelou ssh" in result["explain"]
-    assert events[2][1]["results"][0]["port"] == ssh_server
+    assert events[4][1]["results"][0]["port"] == ssh_server
 
 
 @pytest.mark.parametrize(
@@ -138,3 +138,22 @@ def test_nao_serve_arquivos_fora_da_lista(gui):
     for path in ("/fonts/../server.py", "/static/app.js", "/fonts/OFL.txt"):
         resp, _ = get(gui, path)
         assert resp.status == 404
+
+
+def test_gui_so_descoberta_nao_testa_portas(gui):
+    resp, body = get(gui, "/api/scan?token=segredo-de-teste&targets=127.0.0.1&discovery=only")
+    events = parse_sse(body)
+    assert [e[0] for e in events] == ["discovering", "discovery", "start", "done"]
+    assert events[1][1]["hosts"][0]["alive"] is True
+    assert events[3][1]["results"] == []
+
+
+def test_gui_pular_descoberta(gui, ssh_server):
+    path = f"/api/scan?token=segredo-de-teste&targets=127.0.0.1&ports={ssh_server}&discovery=off"
+    _, body = get(gui, path)
+    assert [e[0] for e in parse_sse(body)] == ["start", "result", "done"]
+
+
+def test_build_job_modo_de_descoberta_invalido():
+    with pytest.raises(ValueError, match="descoberta"):
+        build_job({"targets": ["127.0.0.1"], "discovery": ["talvez"]})

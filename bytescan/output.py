@@ -13,7 +13,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from .models import PortResult, PortState, ScanReport
+from .models import HostStatus, PortResult, PortState, ScanReport
 from .services import explain, service_name
 
 STATE_STYLE = {
@@ -60,6 +60,30 @@ def explain_text(r: PortResult) -> str:
         else:
             note = f"(o banner revelou {r.service}; pela porta o palpite seria {guess})"
     return f"{text} {note}".strip()
+
+
+def print_hosts(hosts: list[HostStatus], console: Console) -> None:
+    """Tabela da descoberta (-sn): quem está vivo e qual foi a evidência."""
+    alive = [h for h in hosts if h.alive]
+    if alive:
+        table = Table(title="Hosts ligados", title_justify="left")
+        table.add_column("HOST")
+        table.add_column("COMO SABEMOS")
+        table.add_column("LATÊNCIA", justify="right")
+        for h in alive:
+            latency = "" if h.latency_ms is None else f"{h.latency_ms:.2f} ms"
+            table.add_row(f"[bold green]{escape(h.host)}[/]", escape(h.reason), latency)
+        console.print(table)
+    print_discovery_summary(hosts, console)
+
+
+def print_discovery_summary(hosts: list[HostStatus], console: Console) -> None:
+    alive = sum(h.alive for h in hosts)
+    silent = len(hosts) - alive
+    line = f"[bold]Descoberta:[/] [green]{alive}[/] de {len(hosts)} host(s) ligado(s)"
+    if silent:
+        line += f" [dim]({silent} sem resposta; se um deles existe mesmo, use -Pn)[/]"
+    console.print(line)
 
 
 def print_table(

@@ -28,13 +28,15 @@ testes e uma seção nova em `CONCEITOS.md`.
 - Conceitos: HTTP, SSE, CSRF/DNS rebinding, XSS
 - Ideias para depois: histórico de scans, comparar dois scans (liga com o `--diff` da Etapa 6), modo escuro/claro
 
-## 🔜 Etapa 3: descoberta de hosts
-- [ ] "Ping" TCP (tentar 80/443 e considerar vivo se vier SYN/ACK **ou** RST)
-- [ ] ICMP echo (precisa de admin) com fallback para o TCP
-- [ ] Só escanear portas dos hosts vivos (`-sn` e o comportamento padrão do Nmap)
-- Conceitos: ICMP, ARP na rede local
+## ✅ Etapa 3: descoberta de hosts
+- [x] "Ping" TCP (80, 443, 22, 445, 3389; vivo se vier SYN/ACK **ou** RST)
+- [x] ICMP echo montado na mão (precisa de admin) com fallback para o TCP
+- [x] Só escanear portas dos hosts vivos, mais `-sn` (só descobrir) e `-Pn` (pular), também na GUI
+- [x] Campo `discovery` no JSON, com a evidência de cada host
+- Conceitos novos: ICMP, checksum, ARP na rede local (seção 14 de `CONCEITOS.md`)
+- Ideias para depois: descoberta por ARP na rede local, nome de cada host via DNS reverso
 
-## ⏳ Etapa 4: SYN scan com Scapy
+## 🔜 Etapa 4: SYN scan com Scapy
 - [ ] Montar pacote IP/TCP com flag SYN; interpretar SYN/ACK, RST e silêncio
 - [ ] Mandar RST depois do SYN/ACK (half-open)
 - [ ] Detectar se tem permissão de root; senão, cair para connect scan

@@ -1,6 +1,6 @@
 # Guia passo a passo
 
-Um roteiro para você entender o código das Etapas 1 e 2 e praticar estendendo cada uma.
+Um roteiro para você entender o código das Etapas 1 a 3 e praticar estendendo cada uma.
 
 ## Passo 0: preparar o ambiente
 ```bash
@@ -63,6 +63,13 @@ Agora você tem alvos "vulneráveis" só seus.
    ```bash
    bytescan scanme.nmap.org -p 22,80 -sV
    ```
+
+## Passo 7: descobrir quem está na sua rede (Etapa 3)
+1. Descubra a sua rede (`ip addr` no Linux, `ipconfig` no Windows). Exemplo: `192.168.0.0/24`.
+2. Numa rede **sua**, rode `bytescan 192.168.0.0/24 -sn` como usuário comum e depois como administrador.
+   Compare a coluna COMO SABEMOS: sem permissão só aparece SYN/ACK e RST; com permissão aparece o ping ICMP.
+3. Em `discovery.py`, leia nesta ordem: `build_echo_request`, `icmp_sweep`, `_knock`, `discover`.
+4. Meça o ganho: `time bytescan 192.168.0.0/28 -p 1-1000` e a mesma coisa com `-Pn`.
 
 ### Desafios
 - **Nova assinatura:** suba um PostgreSQL no Docker (`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=x postgres`).

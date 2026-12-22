@@ -57,6 +57,9 @@ input[type=text], input:not([type]), input[type=number] {
   width: 100%; font: 400 var(--step-0)/1.4 var(--mono); color: var(--ink);
   background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: .6rem .7rem;
 }
+select { width: 100%; font: 400 var(--step-0)/1.4 var(--sans); color: var(--ink);
+  background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: .6rem .7rem; }
+.discovery { grid-column: 1 / 2; }
 input:focus-visible { outline-offset: 0; border-color: var(--cable); }
 input[aria-invalid=true] { border-color: var(--alert); }
 
@@ -105,6 +108,11 @@ button.link { border: 0; padding: .2rem; color: var(--cable); font-weight: 600; 
 .host-name { margin: 0; font: 600 var(--step-1)/1.2 var(--mono); }
 .host-count { margin: 0; color: var(--ink-soft); font-size: var(--step--1); }
 
+.alive-list { list-style: none; margin: 0; padding: 0 1.25rem .25rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem 1.5rem; }
+.alive-list strong { font: 600 .9375rem/1.4 var(--mono); }
+.alive-list strong::before { content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 2px; margin-right: .55rem; background: var(--open); }
+.alive-list span { display: block; padding-left: 1.1rem; color: var(--ink-soft); font-size: var(--step--1); }
+
 .faceplate { background: var(--face); padding: .9rem 1.25rem .6rem; position: relative;
   /* parafusos do rack nos cantos */
   background-image: radial-gradient(circle at 10px 10px, #4b5761 2.5px, transparent 3px),
@@ -147,7 +155,7 @@ body.no-explain .col-explain, body.no-explain td.explain { display: none; }
 
 @media (max-width: 760px) {
   .console { grid-template-columns: 1fr; }
-  .advanced, .actions { grid-column: 1; }
+  .discovery, .advanced, .actions { grid-column: 1; }
   .actions { justify-content: stretch; } .actions button { flex: 1; }
   .run { grid-template-columns: 1fr; }
   .tally { justify-content: space-between; }

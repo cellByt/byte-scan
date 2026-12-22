@@ -28,7 +28,7 @@ Use apenas em:
 - `scanme.nmap.org`, que o projeto Nmap disponibiliza **para testes leves**;
 - sistemas onde você tem permissão por escrito.
 
-## O que já funciona (Etapas 1 e 2 ✅)
+## O que já funciona (Etapas 1 a 3 ✅)
 
 - **TCP connect scan** assíncrono (centenas de portas em paralelo com `asyncio`)
 - Estados `open`, `closed` e `filtered`, como no Nmap
@@ -40,6 +40,8 @@ Use apenas em:
   `OpenSSH 9.6p1`, `nginx 1.24.0`, `MySQL 8.0.36`, Redis, FTP, SMTP, VNC...
 - **`-sV`**: probes ativos (manda `HEAD` em portas caladas) e **handshake TLS** para ler o certificado
   (CN, validade, autoassinado, versão do TLS), como o `nmap -sV`
+- **Descoberta de hosts**: antes de escanear uma rede, descobre quem está ligado com ping ICMP (pacote montado na
+  mão) e "ping" TCP, e mostra a evidência de cada um. `-sn` só descobre, `-Pn` pula a etapa
 - 🆕 **Modo `--explain`**: explica em português o que é cada serviço encontrado e por que ele importa. Feito para quem está aprendendo, e o Nmap não tem.
 
 ## 🖥️ Interface gráfica
@@ -80,6 +82,32 @@ por ser autoassinado.
 
 </details>
 
+## 📡 Descobrir quem está ligado
+
+```bash
+bytescan 10.77.0.0/28 -sn
+```
+
+```
+Hosts ligados
+┏━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┓
+┃ HOST      ┃ COMO SABEMOS      ┃ LATÊNCIA ┃
+┡━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━┩
+│ 10.77.0.1 │ echo reply (ping) │  0.48 ms │
+│ 10.77.0.2 │ echo reply (ping) │  0.46 ms │
+│ 10.77.0.3 │ echo reply (ping) │  0.31 ms │
+│ 10.77.0.4 │ echo reply (ping) │  0.31 ms │
+│ 10.77.0.5 │ RST da porta 80   │  7.81 ms │
+└───────────┴───────────────────┴──────────┘
+Descoberta: 5 de 14 host(s) ligado(s) (9 sem resposta; se um deles existe mesmo, use -Pn)
+```
+
+O `10.77.0.5` bloqueia ping, mas se entregou ao recusar uma conexão: quem responde "não" também está vivo.
+Num laboratório local, escanear essa rede (portas 1-1000, `-sV`) caiu de 30,1 s para 2,8 s.
+O ping ICMP precisa de administrador/root; sem isso o ByteScan usa só o TCP.
+
+![Descoberta na GUI](docs/img/gui-descoberta.png)
+
 ## Instalação
 
 ```bash
@@ -101,6 +129,9 @@ bytescan scanme.nmap.org -p 22,80,443 --explain
 
 # intervalo, mostrando também as fechadas
 bytescan 127.0.0.1 -p 1-1024 --all
+
+# quem está ligado na minha rede?
+bytescan 192.168.0.0/24 -sn
 
 # salvar em JSON
 bytescan 127.0.0.1 -p 1-1024 --json resultado.json
@@ -138,6 +169,8 @@ mostra o certificado.
 | `-t, --timeout` | segundos de espera por porta (padrão 1.0) |
 | `-a, --all` | mostra portas fechadas/filtradas |
 | `-sV, --service-version` | detecção de versão: probes ativos + TLS (mais lento) |
+| `-sn, --discover-only` | só descobre quais hosts estão ligados |
+| `-Pn, --skip-discovery` | pula a descoberta e escaneia todos os hosts |
 | `-e, --explain` | modo aprendizado (diz também se o serviço foi palpite ou confirmado) |
 | `--no-banner` | não lê banners (mais rápido) |
 | `--json ARQ` | salva JSON (`-` imprime na tela) |
@@ -167,6 +200,7 @@ A explicação completa, com TCP, UDP, portas, firewalls e o SYN scan, está em
 bytescan/
   cli.py        → argumentos de linha de comando e barra de progresso
   targets.py    → interpreta "1-1024", "10.0.0.0/30", nomes DNS
+  discovery.py  → quem está ligado: ping ICMP montado na mão + ping TCP
   scanner.py    → o motor: connect scan assíncrono + banner grabbing + probes
   signatures.py → banner → serviço e versão (regex, estilo nmap-service-probes)
   tls.py        → handshake TLS e leitura do certificado X.509
@@ -179,7 +213,7 @@ docs/
   CONCEITOS.md  → os conceitos de rede por trás de cada etapa
   GUIA.md       → guia passo a passo para estudar e evoluir o código
   ROADMAP.md    → as próximas etapas
-  adr/          → decisões de arquitetura e o porquê de cada uma (0001 base, 0002 detecção, 0003 GUI)
+  adr/          → decisões de arquitetura e o porquê de cada uma (0001 base, 0002 detecção, 0003 GUI, 0004 descoberta)
 ```
 
 ## Roadmap
@@ -189,8 +223,8 @@ docs/
 | 1 | TCP connect scan, banner, saída bonita, JSON, `--explain` | ✅ |
 | 2 | Detecção de serviço/versão pelo banner (assinaturas), `-sV`, certificados TLS | ✅ |
 | GUI | Interface gráfica no navegador (`--gui`) | ✅ |
-| 3 | Descoberta de hosts (ping sweep TCP/ICMP) | 🔜 |
-| 4 | **SYN scan** ("half-open") com pacotes crus via Scapy | ⏳ |
+| 3 | Descoberta de hosts (ping sweep TCP/ICMP), `-sn`, `-Pn` | ✅ |
+| 4 | **SYN scan** ("half-open") com pacotes crus via Scapy | 🔜 |
 | 5 | UDP scan | ⏳ |
 | 6 | Diferencial nuvem: alertas de exposição (Redis, Docker API, K8s, metadata) e relatório HTML | ⏳ |
 | 7 | Empacotamento, PyPI, comparação de desempenho com o Nmap | ⏳ |
