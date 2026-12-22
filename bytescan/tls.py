@@ -136,7 +136,11 @@ async def tls_probe(
     try:
         sslobj: ssl.SSLObject = writer.get_extra_info("ssl_object")
         der = sslobj.getpeercert(binary_form=True)
-        info = parse_certificate(der) if der else TlsInfo()
+        try:
+            info = parse_certificate(der) if der else TlsInfo()
+        except ValueError:
+            # certificado que a biblioteca não consegue ler: ainda é TLS
+            info = TlsInfo()
         info.version = sslobj.version()
         cipher = sslobj.cipher()
         info.cipher = cipher[0] if cipher else None
@@ -148,9 +152,6 @@ async def tls_probe(
                 data = await asyncio.wait_for(reader.read(2048), timeout=timeout)
             except (asyncio.TimeoutError, ssl.SSLError, ConnectionError, OSError):
                 pass
-    except ValueError:
-        # certificado que a biblioteca não consegue ler: ainda é TLS
-        info = TlsInfo()
     finally:
         writer.close()
         try:

@@ -33,13 +33,21 @@ function setStatus(msg, isError = false) {
 
 function cliCommand() {
   const parts = ["bytescan", ...($("targets").value.trim().split(/[\s,]+/).filter(Boolean))];
+  const mode = $("discovery").value;
+  if (mode === "only") return [...parts, "-sn", ...speedFlags()].join(" ");
+  if (mode === "off") parts.push("-Pn");
   if ($("ports").value.trim()) parts.push("-p", $("ports").value.trim());
   if ($("sv").checked) parts.push("-sV");
   if ($("explain").checked) parts.push("--explain");
   if ($("all").checked) parts.push("--all");
-  if ($("concurrency").value !== "300") parts.push("-c", $("concurrency").value);
-  if ($("timeout").value !== "1.0" && $("timeout").value !== "1") parts.push("-t", $("timeout").value);
-  return parts.join(" ");
+  return [...parts, ...speedFlags()].join(" ");
+}
+
+function speedFlags() {
+  const flags = [];
+  if ($("concurrency").value !== "300") flags.push("-c", $("concurrency").value);
+  if ($("timeout").value !== "1.0" && $("timeout").value !== "1") flags.push("-t", $("timeout").value);
+  return flags;
 }
 
 function updateCli() {
@@ -139,6 +147,25 @@ function drawDemo() {
   const panel = new PortPanel(canvas, ports);
   const pattern = { 3: "open", 9: "open", 22: "open", 14: "filtered", 15: "filtered", 41: "open" };
   for (const p of ports) panel.set(p, pattern[p] || (p > 50 ? "pending" : "closed"));
+}
+
+// --- descoberta: quem está ligado ---------------------------------------------
+
+function showDiscovery(statuses) {
+  const alive = statuses.filter((s) => s.alive);
+  const silent = statuses.length - alive.length;
+  $("discovery-count").textContent = `${alive.length} de ${statuses.length}`;
+  $("alive-list").replaceChildren(...alive.map((s) => {
+    const li = el("li");
+    const latency = s.latency_ms === null ? "" : ` em ${s.latency_ms.toFixed(2).replace(".", ",")} ms`;
+    li.append(el("strong", "", s.host), el("span", "", s.reason + latency));
+    return li;
+  }));
+  const note = silent === 1 ? "1 endereço não respondeu" : `${silent} endereços não responderam`;
+  $("silent-note").textContent = `${note}. Se você sabe que existe, escolha "Pular a descoberta".`;
+  $("silent-note").hidden = silent === 0;
+  $("discovery-card").hidden = false;
+  $("empty-state").hidden = true;
 }
 
 // --- resultados ------------------------------------------------------------------
@@ -265,6 +292,9 @@ function start(ev) {
   stop();
   lastReport = null;
   run = null;
+  $("discovery-card").hidden = true;
+  $("results").replaceChildren();
+  for (const id of ["n-open", "n-closed", "n-filtered", "n-left"]) $(id).textContent = 0;
   const targets = $("targets");
   if (!targets.value.trim()) {
     targets.setAttribute("aria-invalid", "true");
@@ -280,6 +310,7 @@ function start(ev) {
     ports: $("ports").value,
     concurrency: $("concurrency").value,
     timeout: $("timeout").value,
+    discovery: $("discovery").value,
     sv: $("sv").checked ? "1" : "0",
   });
   const url = `/api/scan?${params}`;
@@ -288,8 +319,13 @@ function start(ev) {
   running(true);
   source = new EventSource(url);
 
+  source.addEventListener("discovering", (e) => {
+    setStatus(`Procurando quem está ligado em ${JSON.parse(e.data).total} endereço(s)...`);
+  });
+  source.addEventListener("discovery", (e) => showDiscovery(JSON.parse(e.data).hosts));
   source.addEventListener("start", (e) => {
     const d = JSON.parse(e.data);
+    if (!d.total) return;  // só descoberta, ou ninguém respondeu
     resetView(d.hosts, d.port_list, d.total, d.version);
     const hosts = d.hosts.length === 1 ? d.hosts[0] : `${d.hosts.length} hosts`;
     setStatus(`Escaneando ${hosts}, ${d.ports} porta(s)${d.version ? " com detecção de versão" : ""}.`);
@@ -297,6 +333,12 @@ function start(ev) {
   source.addEventListener("result", (e) => addResult(JSON.parse(e.data)));
   source.addEventListener("done", (e) => {
     lastReport = JSON.parse(e.data);
+    if (!lastReport.results.length) {
+      const alive = lastReport.discovery.filter((s) => s.alive).length;
+      stop(alive ? `Descoberta concluída: ${alive} de ${lastReport.discovery.length} ligado(s).`
+        : "Ninguém respondeu à descoberta.");
+      return;
+    }
     const open = lastReport.results.filter((r) => r.state === "open").length;
     const word = open === 1 ? "1 porta aberta" : `${open} portas abertas`;
     stop(`Scan concluído: ${word} em ${lastReport.duration_s.toFixed(2).replace(".", ",")} s.`);

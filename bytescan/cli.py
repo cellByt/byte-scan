@@ -5,6 +5,7 @@ Exemplos:
     python -m bytescan scanme.nmap.org -p 22,80,443 --explain
     python -m bytescan 127.0.0.1 -p 1-1024 --json resultado.json
     python -m bytescan 127.0.0.1 -p 22,443,2222 -sV
+    python -m bytescan 192.168.0.0/24 -sn   # só descobre quem está ligado
     python -m bytescan --gui            # abre a interface gráfica no navegador
 """
 
@@ -13,14 +14,22 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+import time
+from datetime import datetime, timezone
 
 from rich.console import Console
 from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
 
 from . import __version__
-from .output import print_table, to_json
+from .discovery import discover
+from .models import HostStatus, ScanReport
+from .output import print_discovery_summary, print_hosts, print_table, to_json
 from .scanner import scan
 from .targets import TOP_PORTS, expand_target, parse_ports
+
+# Limites de sanidade (os mesmos da GUI).
+MAX_CONCURRENCY = 5000
+MAX_TIMEOUT = 30.0
 
 BANNER = r"""[bold magenta]
   _           _
@@ -46,6 +55,15 @@ def build_parser() -> argparse.ArgumentParser:
         "-sV", "--service-version", dest="version", action="store_true",
         help="detecção de versão: probes ativos e handshake TLS (mais lento, mais preciso)",
     )
+    d = p.add_mutually_exclusive_group()
+    d.add_argument(
+        "-sn", "--discover-only", dest="discover_only", action="store_true",
+        help="só descobre quais hosts estão ligados, sem testar portas",
+    )
+    d.add_argument(
+        "-Pn", "--skip-discovery", dest="skip_discovery", action="store_true",
+        help="pula a descoberta e escaneia todos os hosts, mesmo os que não respondem",
+    )
     p.add_argument("--no-banner", action="store_true", help="não tentar ler o banner dos serviços")
     p.add_argument("-a", "--all", action="store_true", help="mostrar também portas fechadas/filtradas")
     p.add_argument("-e", "--explain", action="store_true", help="modo aprendizado: explica cada serviço encontrado")
@@ -58,10 +76,30 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _write_json(report: ScanReport, path: str | None, console: Console) -> None:
+    if path == "-":
+        print(to_json(report))
+    elif path:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(to_json(report))
+        console.print(f"[dim]JSON salvo em {path}[/]")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     console = Console(stderr=args.json == "-")
+
+    # Validação antes de qualquer coisa: "-c 0" travava o scan para sempre.
+    if not 1 <= args.concurrency <= MAX_CONCURRENCY:
+        parser.error(f"--concurrency deve ficar entre 1 e {MAX_CONCURRENCY}")
+    if not 0 < args.timeout <= MAX_TIMEOUT:
+        parser.error(f"--timeout deve ser maior que 0 e no máximo {MAX_TIMEOUT:g} s")
+    if not 0 <= args.gui_port <= 65535:
+        parser.error("--gui-port deve ficar entre 0 e 65535")
+
+    if args.discover_only and (args.ports or args.version):
+        parser.error("-sn não testa portas: não combina com -p nem -sV")
 
     if args.gui:
         from .gui import run_gui  # import só quando precisa
@@ -82,6 +120,29 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     console.print(BANNER.format(version=__version__))
+
+    # Etapa 3: primeiro descobrimos quem está ligado, depois testamos portas.
+    started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    t0 = time.perf_counter()
+    statuses: list[HostStatus] = []
+    if not args.skip_discovery:
+        try:
+            with console.status(f"Procurando quem está ligado em {len(hosts)} endereço(s)..."):
+                statuses = asyncio.run(
+                    discover(hosts, timeout=args.timeout, concurrency=args.concurrency)
+                )
+        except KeyboardInterrupt:
+            console.print("[yellow]Interrompido pelo usuário.[/]")
+            return 130
+        hosts = [s.host for s in statuses if s.alive]
+
+        if args.discover_only or not hosts:
+            print_hosts(statuses, console)
+            report = ScanReport(hosts, 0, started_at, time.perf_counter() - t0, discovery=statuses)
+            _write_json(report, args.json, console)
+            return 0
+        print_discovery_summary(statuses, console)
+
     console.print(f"Escaneando [cyan]{len(hosts)}[/] host(s) x [cyan]{len(ports)}[/] porta(s)...\n")
 
     total = len(hosts) * len(ports)
@@ -110,14 +171,9 @@ def main(argv: list[str] | None = None) -> int:
             console.print("[yellow]Interrompido pelo usuário.[/]")
             return 130
 
+    report.discovery = statuses
     print_table(report, console, show_closed=args.all, explain_mode=args.explain)
-
-    if args.json == "-":
-        print(to_json(report))
-    elif args.json:
-        with open(args.json, "w", encoding="utf-8") as fh:
-            fh.write(to_json(report))
-        console.print(f"[dim]JSON salvo em {args.json}[/]")
+    _write_json(report, args.json, console)
     return 0
 
 

@@ -10,7 +10,9 @@ verdade, desempenho razoável, poder evoluir para SYN/UDP scan.
 
 ## Decisão
 1. **Python 3.10+**, uma única dependência de runtime (`rich`, para a saída).
-2. **asyncio** para o connect scan, com `Semaphore` limitando a concorrência (padrão 300).
+2. **asyncio** para o connect scan, com um pool de tarefas limitando a concorrência (padrão 300).
+   *(Revisado em 2026-12: era um `Semaphore` com uma tarefa por porta; o pool evita criar milhões
+   de tarefas de uma vez em scans grandes.)*
 3. **Scapy** (opcional, Etapa 4) para o SYN scan, com fallback automático para connect scan sem root.
 4. Módulos separados por responsabilidade: entrada (`targets`), motor (`scanner`), conhecimento
    (`services`), dados (`models`), apresentação (`output`, `cli`).

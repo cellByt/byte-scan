@@ -36,19 +36,23 @@ import json
 import secrets
 import threading
 import webbrowser
+from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import parse_qs, urlparse
 
 from .. import __version__
-from ..models import PortResult
+from ..discovery import discover
+from ..models import HostStatus, PortResult, ScanReport
 from ..output import explain_text
 from ..scanner import scan
 from ..targets import TOP_PORTS, expand_target, parse_ports
 
 MAX_CONCURRENCY = 1000
 MAX_TIMEOUT = 10.0
+# on = descobre e escaneia os vivos; only = só descobre (-sn); off = pula (-Pn)
+DISCOVERY_MODES = {"on", "only", "off"}
 
 
 def result_payload(r: PortResult) -> dict:
@@ -84,6 +88,9 @@ def build_job(qs: dict[str, list[str]]) -> dict:
         raise ValueError(f"concorrência deve ficar entre 1 e {MAX_CONCURRENCY}")
     if not 0.1 <= timeout <= MAX_TIMEOUT:
         raise ValueError(f"timeout deve ficar entre 0.1 e {MAX_TIMEOUT} s")
+    discovery = _param(qs, "discovery", "on")
+    if discovery not in DISCOVERY_MODES:
+        raise ValueError("modo de descoberta inválido")
     version = _param(qs, "sv") in {"1", "true", "on"}
     return {
         "hosts": hosts,
@@ -91,6 +98,7 @@ def build_job(qs: dict[str, list[str]]) -> dict:
         "concurrency": concurrency,
         "timeout": timeout,
         "version": version,
+        "discovery": discovery,
         "banner": version or _param(qs, "banner", "1") in {"1", "true", "on"},
     }
 
@@ -208,31 +216,45 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
         try:
-            self._event("start", {
-                "hosts": job["hosts"],
-                "ports": len(job["ports"]),
-                "port_list": job["ports"],
-                "total": len(job["hosts"]) * len(job["ports"]),
-                "version": job["version"],
-            })
-            report = asyncio.run(
-                scan(
-                    job["hosts"],
-                    job["ports"],
-                    concurrency=job["concurrency"],
-                    timeout=job["timeout"],
-                    banner=job["banner"],
-                    version=job["version"],
-                    # on_result roda a cada porta terminada: mandamos na hora.
-                    on_result=lambda r: self._event("result", result_payload(r)),
-                )
-            )
+            report = asyncio.run(self._run_job(job))
             summary = report.to_dict()
             summary["results"] = [result_payload(r) for r in report.results]
             self._event("done", summary)
         except ClientGone:
             # asyncio.run cancela as tarefas que sobraram: o scan para aqui.
             pass
+
+    async def _run_job(self, job: dict) -> ScanReport:
+        """Descobre quem está ligado e escaneia, avisando a página a cada passo."""
+        hosts, ports = job["hosts"], job["ports"]
+        statuses: list[HostStatus] = []
+        if job["discovery"] != "off":
+            self._event("discovering", {"total": len(hosts)})
+            statuses = await discover(hosts, job["timeout"], job["concurrency"])
+            self._event("discovery", {"hosts": [asdict(s) for s in statuses]})
+            hosts = [s.host for s in statuses if s.alive]
+        if job["discovery"] == "only":
+            ports = []
+
+        self._event("start", {
+            "hosts": hosts,
+            "ports": len(ports),
+            "port_list": ports,
+            "total": len(hosts) * len(ports),
+            "version": job["version"],
+        })
+        report = await scan(
+            hosts,
+            ports,
+            concurrency=job["concurrency"],
+            timeout=job["timeout"],
+            banner=job["banner"],
+            version=job["version"],
+            # on_result roda a cada porta terminada: mandamos na hora.
+            on_result=lambda r: self._event("result", result_payload(r)),
+        )
+        report.discovery = statuses
+        return report
 
 
 FORBIDDEN_PAGE = (

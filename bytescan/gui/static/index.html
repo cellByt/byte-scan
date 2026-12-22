@@ -42,6 +42,16 @@
           Listar fechadas e filtradas</label>
       </fieldset>
 
+      <div class="field discovery">
+        <label for="discovery">Quem está ligado?</label>
+        <select id="discovery" aria-describedby="discovery-help">
+          <option value="on">Descobrir antes de escanear</option>
+          <option value="only">Só descobrir (sem portas)</option>
+          <option value="off">Pular a descoberta</option>
+        </select>
+        <small id="discovery-help">Usa ping ICMP e TCP. Pule se o alvo existe mas ignora ping.</small>
+      </div>
+
       <details class="advanced">
         <summary>Velocidade</summary>
         <div class="advanced-grid">
@@ -79,6 +89,15 @@
         <div class="t-closed"><dt>fechadas</dt><dd id="n-closed">0</dd></div>
         <div class="t-left"><dt>faltam</dt><dd id="n-left">0</dd></div>
       </dl>
+    </section>
+
+    <section id="discovery-card" class="host" hidden>
+      <header class="host-head">
+        <h2 class="host-name">Quem está ligado</h2>
+        <p class="host-count" id="discovery-count"></p>
+      </header>
+      <ul id="alive-list" class="alive-list"></ul>
+      <p class="host-empty" id="silent-note"></p>
     </section>
 
     <section id="results"></section>

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bytescan"
-version = "0.3.0"
+version = "0.4.0"
 description = "Scanner de portas TCP estilo Nmap, feito do zero para aprender redes"
 readme = "README.md"
 requires-python = ">=3.10"

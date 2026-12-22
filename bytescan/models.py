@@ -50,6 +50,17 @@ class PortResult:
 
 
 @dataclass
+class HostStatus:
+    """Resposta da descoberta (Etapa 3): este host está ligado?"""
+
+    host: str
+    alive: bool
+    method: str = "none"          # "icmp", "tcp", "local" ou "none" (ninguém respondeu)
+    reason: str = "sem resposta"  # a evidência, ex: "RST da porta 443"
+    latency_ms: float | None = None
+
+
+@dataclass
 class ScanReport:
     """Resultado completo de um scan (vários hosts e portas)."""
 
@@ -59,6 +70,8 @@ class ScanReport:
     duration_s: float = 0.0
     version_detection: bool = False  # o scan rodou com -sV?
     results: list[PortResult] = field(default_factory=list)
+    # Etapa 3: quem respondeu à descoberta (vazio se ela foi pulada com -Pn).
+    discovery: list[HostStatus] = field(default_factory=list)
 
     def open_ports(self) -> list[PortResult]:
         return [r for r in self.results if r.state == PortState.OPEN]
@@ -70,5 +83,6 @@ class ScanReport:
             "started_at": self.started_at,
             "duration_s": round(self.duration_s, 3),
             "version_detection": self.version_detection,
+            "discovery": [asdict(h) for h in self.discovery],
             "results": [r.to_dict() for r in self.results],
         }
